@@ -62,19 +62,45 @@ def score_wav(scorers, wav_path: Path | str) -> dict:
     return {s.name: s.score(wav_path) for s in scorers}
 
 
-def run_scoring(scorers, wav_files, progress=None) -> dict:
+def is_scored(props) -> bool:
+    """True when ``props`` holds a real result for a scorer.
+
+    Dry-run placeholders (``dry_run: True`` with null properties) and
+    missing/empty entries are not scored, so they get re-scored on a real
+    run.
+    """
+    if not props or props.get("dry_run"):
+        return False
+    return any(v is not None for v in props.values())
+
+
+def run_scoring(
+    scorers, wav_files, progress=None, existing=None, force=False, summary=None
+) -> dict:
     """Score every wav with every scorer → ``{speaker: {scorer: props}}``.
 
     Scorers run one at a time (load → score all → free) so at most one HF
-    model sits in VRAM. ``progress(scorer_name, i, n, name)`` if given.
+    model sits in VRAM. With ``existing`` (the loaded scores.json),
+    ``(speaker, scorer)`` pairs that are already scored are skipped unless
+    ``force`` — a scorer with nothing to do is never loaded.
+
+    ``progress(scorer_name, i, n, name)`` per scored wav; ``summary(scorer,
+    cached, todo)`` once per scorer, up front.
     """
+    existing = existing or {}
     results: dict = {}
-    n = len(wav_files)
     for scorer in scorers:
-        for i, (name, path) in enumerate(wav_files, 1):
+        todo = [
+            (name, path)
+            for name, path in wav_files
+            if force or not is_scored(existing.get(name, {}).get(scorer.name))
+        ]
+        if summary:
+            summary(scorer.name, len(wav_files) - len(todo), len(todo))
+        for i, (name, path) in enumerate(todo, 1):
             results.setdefault(name, {})[scorer.name] = scorer.score(path)
             if progress:
-                progress(scorer.name, i, n, name)
+                progress(scorer.name, i, len(todo), name)
         if hasattr(scorer, "free"):
             scorer.free()
     return results
@@ -87,23 +113,46 @@ def _build_scorers_for(config: dict, dry_run: bool):
     return scorers.build_scorers(config, dry_run, sr, features.word_count(text), text)
 
 
-def run_generation(config: dict, speakers, progress):
+def run_generation(config: dict, speakers, progress, gen_summary=None):
     """Generate missing samples for ``speakers`` → ``[(speaker, path)]``."""
     onnx_path, json_path = resolve_voice_files(config["model"])
     out_dir = Path(config["sample"]["out_dir"])
     return samples.generate_samples(
-        onnx_path, json_path, speakers, config["sample"]["text"], out_dir, progress
+        onnx_path,
+        json_path,
+        speakers,
+        config["sample"]["text"],
+        out_dir,
+        progress,
+        summary=gen_summary,
     )
 
 
-def run_pipeline(config: dict, speakers, dry_run: bool, progress):
-    """generate → score → return new per-speaker scores (not yet merged)."""
-    wavs = run_generation(config, speakers, progress)
+def run_pipeline(
+    config: dict, speakers, dry_run: bool, progress,
+    existing=None, force=False, gen_summary=None, score_summary=None,
+):
+    """generate → score → return new per-speaker scores (not yet merged).
+
+    ``existing`` (loaded scores.json) + ``force`` make scoring resumable;
+    the two ``*_summary`` callbacks report what was skipped vs. done.
+    """
+    wavs = run_generation(config, speakers, progress, gen_summary=gen_summary)
     scorers = _build_scorers_for(config, dry_run)
-    return run_scoring(scorers, [(sp.name, p) for sp, p in wavs], progress)
+    return run_scoring(
+        scorers,
+        [(sp.name, p) for sp, p in wavs],
+        progress,
+        existing=existing,
+        force=force,
+        summary=score_summary,
+    )
 
 
-def score_existing(config: dict, speakers, dry_run: bool, progress):
+def score_existing(
+    config: dict, speakers, dry_run: bool, progress,
+    existing=None, force=False, summary=None,
+):
     """Score samples that already exist on disk (no generation)."""
     out_dir = Path(config["sample"]["out_dir"])
     plan = samples.plan_generation(speakers, out_dir)
@@ -111,4 +160,6 @@ def score_existing(config: dict, speakers, dry_run: bool, progress):
     if not wavs:
         return {}
     scorers = _build_scorers_for(config, dry_run)
-    return run_scoring(scorers, wavs, progress)
+    return run_scoring(
+        scorers, wavs, progress, existing=existing, force=force, summary=summary
+    )

@@ -84,3 +84,25 @@ def test_generate_samples_calls_synth_only_for_missing(tmp_path, monkeypatch):
         (1, 2, "p200", "skipped"),
         (2, 2, "p100", "generated"),
     ]
+
+
+def test_generate_samples_reports_existing_before_synthesizing(tmp_path, monkeypatch):
+    """``summary(total, existing, todo)`` is called once, up front, so the
+    user sees how many samples were already generated."""
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "0000_p200.wav").write_bytes(b"existing")
+
+    monkeypatch.setattr(samples, "load_piper_voice", lambda a, b: object())
+    monkeypatch.setattr(samples, "synthesize_one", lambda *a: None)
+
+    summaries = []
+    samples.generate_samples(
+        tmp_path / "f.onnx", tmp_path / "f.onnx.json",
+        _sp(), "hello", out,
+        progress=lambda *a: None,
+        summary=lambda total, existing, todo: summaries.append(
+            (total, existing, todo)
+        ),
+    )
+    assert summaries == [(2, 1, 1)]

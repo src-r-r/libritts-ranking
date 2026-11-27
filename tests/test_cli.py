@@ -72,8 +72,8 @@ def _fake_piper_module():
     return mod
 
 
-def test_run_dry_run_end_to_end(tmp_path, monkeypatch):
-    """Full ``run --dry-run``: piper-faked generation + placeholder scoring."""
+def _write_dry_env(tmp_path, monkeypatch) -> str:
+    """Fake voices + config + piper stand-in; returns the config path."""
     import sys
 
     import yaml
@@ -106,8 +106,23 @@ def test_run_dry_run_end_to_end(tmp_path, monkeypatch):
     cfg_path.write_text(yaml.safe_dump(cfg))
 
     monkeypatch.setitem(sys.modules, "piper", _fake_piper_module())
+    return str(cfg_path)
 
-    rc = cli.main(["run", "--config", str(cfg_path), "--dry-run", "--limit", "2"])
+
+def test_parser_force_flag():
+    args = cli.build_parser().parse_args(["score", "--force"])
+    assert args.force is True
+    args = cli.build_parser().parse_args(["run"])
+    assert args.force is False
+
+
+def test_run_dry_run_end_to_end(tmp_path, monkeypatch):
+    """Full ``run --dry-run``: piper-faked generation + placeholder scoring."""
+    import sys
+
+    cfg_path = _write_dry_env(tmp_path, monkeypatch)
+
+    rc = cli.main(["run", "--config", cfg_path, "--dry-run", "--limit", "2"])
     assert rc == 0
 
     # only the limited speaker set got wavs, in index order
@@ -125,3 +140,35 @@ def test_run_dry_run_end_to_end(tmp_path, monkeypatch):
 
     # the dry run never imported torch
     assert "torch" not in sys.modules
+
+
+def test_second_run_is_resumable(tmp_path, monkeypatch, capsys):
+    """A re-run reports how many wavs already exist and how many scores
+    are already in (dry-run) scores.json instead of silently skipping."""
+    cfg_path = _write_dry_env(tmp_path, monkeypatch)
+
+    assert cli.main(["run", "--config", cfg_path, "--dry-run", "--limit", "2"]) == 0
+    capsys.readouterr()
+    assert cli.main(["run", "--config", cfg_path, "--dry-run", "--limit", "2"]) == 0
+    out = capsys.readouterr().out
+
+    assert "2/2 already exist" in out  # generation resume
+    assert "score features: 2 already scored" in out  # real scores kept
+    # dry-run placeholders are NOT treated as real: they get re-scored
+    assert "score age_gender: 0 already scored, 2 to do" in out
+
+
+def test_force_rescores_everything(tmp_path, monkeypatch, capsys):
+    cfg_path = _write_dry_env(tmp_path, monkeypatch)
+
+    assert cli.main(["run", "--config", cfg_path, "--dry-run", "--limit", "2"]) == 0
+    capsys.readouterr()
+    assert (
+        cli.main(
+            ["run", "--config", cfg_path, "--dry-run", "--limit", "2", "--force"]
+        )
+        == 0
+    )
+    out = capsys.readouterr().out
+
+    assert "score features: 0 already scored, 2 to do" in out

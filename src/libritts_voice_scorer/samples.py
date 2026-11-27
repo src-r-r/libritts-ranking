@@ -56,17 +56,26 @@ def generate_samples(
     text: str,
     out_dir: Path | str,
     progress,
+    summary=None,
 ) -> list[tuple[Speaker, Path]]:
     """Generate every missing sample; return ``[(speaker, path)]`` in order.
 
     ``progress(i, n, name, action)`` is called once per speaker with
-    ``action`` in ``{"skipped", "generated"}``.
+    ``action`` in ``{"skipped", "generated"}``. ``summary(total, existing,
+    todo)`` is called once, up front, before anything is synthesized, so a
+    fully-resumed run reports its skip counts without loading the voice.
     """
+    plan = plan_generation(speakers, out_dir)
+    n = len(plan)
+    todo = sum(1 for _, _, needed in plan if needed)
+    if summary:
+        summary(n, n - todo, todo)
+    if todo == 0:
+        return [(sp, p) for sp, p, _ in plan]
+
     import piper  # type: ignore
 
     voice = load_piper_voice(onnx_path, json_path)
-    plan = plan_generation(speakers, out_dir)
-    n = len(plan)
     results: list[tuple[Speaker, Path]] = []
     for i, (sp, p, needed) in enumerate(plan, 1):
         if needed:

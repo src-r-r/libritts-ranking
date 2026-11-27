@@ -40,5 +40,9 @@ voice-scorer score          # only: score existing wavs
   load → score all → free, in that order, per scorer.
 - Scores are merged into `data/scores/scores.json` per speaker, so re-runs
   are resumable and idempotent; the write is atomic (tmp file + rename).
+- Resume is visible: generation reports `N/M already exist` up front (and
+  skips loading Piper when nothing is missing); scoring skips
+  (speaker, scorer) pairs already in scores.json, reports
+  `N already scored, M to do` per scorer, and `--force` re-scores anyway.
 - Keep it small: stdlib + numpy/librosa/piper + transformers/torch. No web
   framework, no database (JSON is the DB).

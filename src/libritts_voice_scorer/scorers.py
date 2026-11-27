@@ -113,13 +113,27 @@ class _ModelScorer:
 
 
 def _wav_signal(wav_path):
-    """Mono float32 numpy signal + its sample rate (processor resamples)."""
+    """Mono float32 numpy signal + its sample rate."""
     import soundfile as sf
 
     y, sr = sf.read(str(wav_path), dtype="float32")
     if y.ndim > 1:
         y = y.mean(axis=1)
     return y, sr
+
+
+def _load_16k(wav_path):
+    """Mono float32 signal at 16 kHz — what the HF processors require.
+
+    Piper wavs are 22050 Hz; the wav2vec2/whisper feature extractors only
+    accept their trained rate, so resample here instead of per-call.
+    """
+    import librosa
+
+    y, sr = _wav_signal(wav_path)
+    if sr != 16000:
+        y = librosa.resample(y, orig_sr=sr, target_sr=16000)
+    return y.astype("float32", copy=False)
 
 
 def _age_gender_classes():
@@ -222,8 +236,8 @@ class AgeGenderScorer(_ModelScorer):
 
     def _score_loaded(self, wav_path):
         torch = self._torch
-        y, sr = _wav_signal(wav_path)
-        x = self._processor(y, sampling_rate=sr)["input_values"][0]
+        y = _load_16k(wav_path)
+        x = self._processor(y, sampling_rate=16000)["input_values"][0]
         x = torch.from_numpy(x).reshape(1, -1).to(self.device)
         with torch.no_grad():
             _, age, gender = self._model(x)
@@ -252,8 +266,8 @@ class EmotionScorer(_ModelScorer):
 
     def _score_loaded(self, wav_path):
         torch = self._torch
-        y, sr = _wav_signal(wav_path)
-        x = self._processor(y, sampling_rate=sr)["input_values"][0]
+        y = _load_16k(wav_path)
+        x = self._processor(y, sampling_rate=16000)["input_values"][0]
         x = torch.from_numpy(x).reshape(1, -1).to(self.device)
         with torch.no_grad():
             _, logits = self._model(x)
@@ -303,11 +317,7 @@ class ClarityScorer(_ModelScorer):
 
     def _score_loaded(self, wav_path):
         torch = self._torch
-        import librosa
-
-        y, sr = _wav_signal(wav_path)
-        if sr != 16000:
-            y = librosa.resample(y, orig_sr=sr, target_sr=16000)
+        y = _load_16k(wav_path)
         inputs = self._processor(
             y, sampling_rate=16000, return_tensors="pt"
         ).to(self.device)

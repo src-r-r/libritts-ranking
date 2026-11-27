@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import sys
 
+import numpy as np
+import soundfile as sf
+
 from libritts_voice_scorer import scorers
 
 
@@ -80,3 +83,20 @@ def test_feature_scorer_delegates_to_features(tmp_path, sine_wav):
 def test_resolve_device_cpu_explicit():
     assert scorers.resolve_device("cpu") == "cpu"
     assert scorers.resolve_device("cuda") == "cuda"
+
+
+def test_load_16k_resamples_22050_to_16000(sine_wav):
+    """Piper wavs are 22050 Hz; the HF processors only accept 16000."""
+    y = scorers._load_16k(sine_wav)
+    assert len(y) == 16000  # 1.0 s at 16 kHz
+    assert y.dtype == np.float32
+    assert np.max(np.abs(y)) > 0.1  # the signal survived resampling
+
+
+def test_load_16k_passthrough_for_native_16k(tmp_path):
+    sr = 16000
+    y = (0.5 * np.sin(2 * np.pi * 440 * np.arange(sr) / sr)).astype(np.float32)
+    p = tmp_path / "k16.wav"
+    sf.write(str(p), y, sr)
+    out = scorers._load_16k(p)
+    assert len(out) == sr

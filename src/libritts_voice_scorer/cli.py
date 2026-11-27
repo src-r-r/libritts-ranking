@@ -42,6 +42,10 @@ def build_parser() -> argparse.ArgumentParser:
             "--speakers", nargs="+", default=None,
             help="process only these speaker names (e.g. p3922 p3923)",
         )
+        p.add_argument(
+            "--force", action="store_true",
+            help="re-score even when scores.json already has a value",
+        )
 
     for name, helptext in (
         ("run", "generate missing samples, then score"),
@@ -69,6 +73,24 @@ def _print_run(a, b, c, d) -> None:
         print(f"score {a} [{b}/{c}] {d}", flush=True)
 
 
+def _print_gen_summary(total: int, existing: int, todo: int) -> None:
+    """Up-front generation status: what's already on disk vs. what's next."""
+    if existing:
+        print(f"generate: {existing}/{total} already exist", flush=True)
+    if todo:
+        print(f"generate: {todo} to generate", flush=True)
+    if not existing and not todo:
+        print("generate: nothing to do", flush=True)
+
+
+def _print_score_summary(name: str, cached: int, todo: int) -> None:
+    """Up-front per-scorer status: cached vs. to do for this run."""
+    if todo:
+        print(f"score {name}: {cached} already scored, {todo} to do", flush=True)
+    else:
+        print(f"score {name}: {cached} already scored", flush=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     config = scoring.load_config(args.config)
@@ -80,17 +102,27 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.command == "generate":
-        scoring.run_generation(config, speakers, _print_generation)
+        scoring.run_generation(
+            config, speakers, _print_generation, gen_summary=_print_gen_summary
+        )
         print(f"done: {len(speakers)} sample(s) in {config['sample']['out_dir']}")
         return 0
 
     out_file = Path(config["scoring"]["out_file"])
+    existing = scoring.load_scores(out_file)
     if args.command == "score":
-        new = scoring.score_existing(config, speakers, args.dry_run, _print_scoring)
+        new = scoring.score_existing(
+            config, speakers, args.dry_run, _print_scoring,
+            existing=existing, force=args.force, summary=_print_score_summary,
+        )
     else:
-        new = scoring.run_pipeline(config, speakers, args.dry_run, _print_run)
+        new = scoring.run_pipeline(
+            config, speakers, args.dry_run, _print_run,
+            existing=existing, force=args.force,
+            gen_summary=_print_gen_summary, score_summary=_print_score_summary,
+        )
 
-    merged = scoring.merge_scores(scoring.load_scores(out_file), new)
+    merged = scoring.merge_scores(existing, new)
     scoring.write_scores(out_file, merged)
     print(f"wrote {len(new)} speaker score(s) to {out_file}")
     return 0
