@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "libritts-voice-scorer"
+version = "0.1.0"
+description = "Score the 904 speakers in Piper's en_US-libritts-high TTS model on quality properties"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Jordan" }]
+dependencies = [
+    "numpy>=1.24",
+    "librosa>=0.10",
+    "soundfile>=0.12",
+    "PyYAML>=6.0",
+    "piper-tts>=1.2",
+    "onnxruntime>=1.15",
+    "transformers>=4.36",
+    "torch>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+voice-scorer = "libritts_voice_scorer.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
