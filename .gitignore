@@ -1,0 +1,22 @@
+# model binaries (copied from personal-chat, see README)
+voices/*.onnx
+voices/*.onnx.json
+
+# generated data
+data/samples/
+data/scores/
+!data/**/.gitkeep
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+.venv/
+
+# editors
+.vscode/
+.idea/
+*.swp
