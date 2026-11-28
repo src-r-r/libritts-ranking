@@ -40,18 +40,35 @@ def compute_features(
 
 
 def _pitch_stats(y: np.ndarray, sr: int) -> tuple[float | None, float | None]:
-    """Mean/std of voiced fundamental frequency (librosa pyin F0)."""
+    """Mean/std of voiced fundamental frequency (librosa yin F0).
+
+    Uses ``yin`` rather than ``pyin``: same F0 output, but ~10-50× faster
+    because it skips the Viterbi pass. ``yin`` has no voiced/unvoiced flag,
+    so low-energy frames are masked out via per-frame RMS (approximating
+    what ``pyin`` gave for free). For clean TTS audio the mean/std values
+    are comparable.
+    """
     if len(y) < sr // 2:  # under 0.5 s: not enough to track F0
         return None, None
     import librosa
 
-    f0, voiced, _ = librosa.pyin(
+    frame_length = 2048
+    hop_length = 512
+    f0 = librosa.yin(
         y,
         fmin=float(librosa.note_to_hz("C2")),
         fmax=float(librosa.note_to_hz("C7")),
         sr=sr,
+        frame_length=frame_length,
+        hop_length=hop_length,
     )
-    f0 = f0[~np.isnan(f0)] if f0 is not None else np.array([])
+    rms = librosa.feature.rms(
+        y=y, frame_length=frame_length, hop_length=hop_length
+    )[0]
+    peak = float(rms.max()) if rms.size else 0.0
+    voiced = rms > 0.1 * peak if peak > 0 else np.zeros(rms.shape, dtype=bool)
+    f0 = f0[voiced]
+    f0 = f0[~np.isnan(f0)]
     if f0.size == 0:
         return None, None
     return round(float(np.mean(f0)), 2), round(float(np.std(f0)), 2)

@@ -15,8 +15,8 @@ sample:
 
 scoring:
   out_file: data/scores/scores.json
-  # auto = cuda if available, else cpu
-  device: auto
+  # cuda (RTX 3090); use auto to fall back to cpu when no GPU is present
+  device: cuda
 
 models:
   age_gender: audeering/wav2vec2-large-robust-24-ft-age-gender
