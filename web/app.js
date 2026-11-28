@@ -56,6 +56,7 @@
     rows: [],              // { name, gender, vals, el }
     byName: new Map(),     // name -> row
     filters: new Map(),    // metricKey -> [lo, hi]
+    genders: new Set(),    // active gender toggles: "f" and/or "m"; empty = all
     search: "",
     shown: null,           // rows visible after last filter pass
     sortKey: "name",
@@ -67,6 +68,7 @@
   const els = {
     totalCount: document.querySelector("#total-count"),
     search: document.querySelector("#search"),
+    genderFilter: document.querySelector("#gender-filter"),
     metricGroups: document.querySelector("#metric-groups"),
     reset: document.querySelector("#reset"),
     status: document.querySelector("#status"),
@@ -300,7 +302,8 @@
     const q = state.search.trim().toLowerCase();
     let shown = 0;
     for (const r of state.rows) {
-      let ok = !q || r.name.toLowerCase().includes(q);
+      let ok = (!q || r.name.toLowerCase().includes(q))
+        && (state.genders.size === 0 || state.genders.has(r.gender));
       if (ok) {
         for (const m of METRICS) {
           const f = state.filters.get(m.key);
@@ -371,6 +374,16 @@
       applyFilters();
     });
 
+    for (const btn of els.genderFilter.querySelectorAll(".toggle-btn")) {
+      btn.addEventListener("click", () => {
+        const g = btn.dataset.gender;
+        if (state.genders.has(g)) state.genders.delete(g);
+        else state.genders.add(g);
+        btn.setAttribute("aria-pressed", String(state.genders.has(g)));
+        applyFilters();
+      });
+    }
+
     els.reset.addEventListener("click", () => {
       for (const m of METRICS) {
         const s = m._slider;
@@ -380,6 +393,10 @@
       }
       els.search.value = "";
       state.search = "";
+      state.genders.clear();
+      for (const btn of els.genderFilter.querySelectorAll(".toggle-btn")) {
+        btn.setAttribute("aria-pressed", "false");
+      }
       applyFilters();
       state.sortKey = "name";
       state.sortDir = 1;

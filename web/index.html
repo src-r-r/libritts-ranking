@@ -24,6 +24,15 @@
                placeholder="Filter by speaker name, e.g. p1001"
                autocomplete="off" spellcheck="false">
       </div>
+      <div class="ctl">
+        <label id="gender-label">Gender</label>
+        <div class="toggles" id="gender-filter" aria-labelledby="gender-label">
+          <button type="button" class="toggle-btn" data-gender="m"
+                  aria-pressed="false">Male</button>
+          <button type="button" class="toggle-btn" data-gender="f"
+                  aria-pressed="false">Female</button>
+        </div>
+      </div>
       <div id="metric-groups"><!-- sliders injected here --></div>
       <button id="reset" type="button">Reset all filters</button>
     </aside>
