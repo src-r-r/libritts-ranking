@@ -4,8 +4,11 @@ Score and categorize the **904 speakers** in Piper's
 `en_US-libritts-high` (LibriTTS, "onyx") text-to-speech model, one quality
 property at a time, so the right voice can be picked for a personal chat app.
 
-Analysis only. No frontend. The output is a single human-inspectable
-`data/scores/scores.json` with every property for every speaker.
+There is both a backend and frontend component to this.
+
+`src` contains the scripts to sample and score the various libritts voices.
+
+`web` contains the web page that filters the scored voices.
 
 ## Properties
 
