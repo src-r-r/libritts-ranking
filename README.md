@@ -59,3 +59,23 @@ merges into the existing `scores.json`, so it's safe to interrupt.
 
 The sample text (same for every speaker, ~10 s) is in `config.yaml`; it is
 the reference transcript for the WER clarity score.
+
+## Publishing (GitHub Pages)
+
+The site is published at [libritts-ranking.github.io](https://libritts-ranking.github.io),
+served from the `gh-pages` branch. That branch is **generated** — never edit
+it by hand. After any change to `web/` or `data/`:
+
+```sh
+scripts/build-gh-pages.sh     # rebuilds the branch and pushes it
+```
+
+The build copies `web/*` to the branch root (the site is served at `/`),
+adds `data/` as-is, and writes a `CNAME` with the domain. `web/app.js`
+probes for the data directory at startup, so the same page works in a repo
+checkout (`web/../data/`) and on Pages (`/data/`).
+
+One-time GitHub setup (Settings → Pages): deploy from branch `gh-pages`,
+`/ (root)`; custom domain `libritts-ranking.github.io`; then turn on
+"Enforce HTTPS". Until the domain verifies, the site is also reachable at
+`https://src-r-r.github.io/libritts-ranking/`.
