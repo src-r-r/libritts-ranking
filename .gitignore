@@ -2,10 +2,9 @@
 voices/*.onnx
 voices/*.onnx.json
 
-# generated data
-data/samples/
-data/scores/
-!data/**/.gitkeep
+# dataset (committed on purpose: the scored voices + their sample audio)
+# only transient artifacts are ignored
+data/**/*.tmp
 
 # python
 __pycache__/
