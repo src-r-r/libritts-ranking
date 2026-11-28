@@ -1,18 +1,29 @@
 /* LibriTTS Voice Browser — single page, no framework.
  *
- * Loads ../data/scores/scores.json (keyed by speaker name) and
- * ../data/samples/manifest.json (name -> wav filename), builds a live
+ * Loads data/scores/scores.json (keyed by speaker name) and
+ * data/samples/manifest.json (name -> wav filename), builds a live
  * min/max range filter per numeric metric, renders the speaker table,
- * and plays the sample wavs from ../data/samples/.
+ * and plays the sample wavs from data/samples/.
+ *
+ * The data/ directory sits next to this file's directory in the repo
+ * checkout (web/../data/) and at the site root on GitHub Pages
+ * (see scripts/build-gh-pages.sh); the base is probed once at startup
+ * so the same app.js works in both layouts.
  */
 (() => {
   "use strict";
 
-  const DATA = {
-    scores: "../data/scores/scores.json",
-    manifest: "../data/samples/manifest.json",
-    samples: "../data/samples/",
-  };
+  const DATA = { base: "" };
+
+  async function probeDataBase() {
+    for (const base of ["data/", "../data/"]) {
+      try {
+        const resp = await fetch(base + "scores/scores.json", { method: "HEAD" });
+        if (resp.ok) { DATA.base = base; return; }
+      } catch { /* not served from this base here */ }
+    }
+    throw new Error("data/ not found at data/ or ../data/");
+  }
 
   // Numeric metrics: grouped, with a dot-path into each score record.
   // `fmt` renders a table cell; `dec` formats slider range labels.
@@ -356,7 +367,7 @@
       els.status.textContent = `No sample file for ${name}`;
       return;
     }
-    const url = DATA.samples + encodeURIComponent(file);
+    const url = DATA.base + "samples/" + encodeURIComponent(file);
     if (state.playingUrl !== url) {
       p.src = url;
       state.playingUrl = url;
@@ -434,9 +445,10 @@
 
   async function init() {
     try {
+      await probeDataBase();
       const [scores, manifest] = await Promise.all([
-        fetchJson(DATA.scores),
-        fetchJson(DATA.manifest),
+        fetchJson(DATA.base + "scores/scores.json"),
+        fetchJson(DATA.base + "samples/manifest.json"),
       ]);
       state.scores = scores;
       state.manifest = manifest;
