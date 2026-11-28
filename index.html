@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LibriTTS Voice Browser</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="topbar">
+    <h1>LibriTTS voice browser</h1>
+    <p class="sub">
+      en_US-libritts-high &middot; <span id="total-count">&ndash;</span> speakers
+      &middot; drag the sliders to filter, click a column to sort, click a
+      speaker to hear them
+    </p>
+  </header>
+
+  <div id="layout">
+    <aside id="controls">
+      <div class="ctl">
+        <label for="search">Search</label>
+        <input id="search" type="search"
+               placeholder="Filter by speaker name, e.g. p1001"
+               autocomplete="off" spellcheck="false">
+      </div>
+      <div class="ctl">
+        <label id="gender-label">Gender</label>
+        <div class="toggles" id="gender-filter" aria-labelledby="gender-label">
+          <button type="button" class="toggle-btn" data-gender="m"
+                  aria-pressed="false">Male</button>
+          <button type="button" class="toggle-btn" data-gender="f"
+                  aria-pressed="false">Female</button>
+        </div>
+      </div>
+      <div id="metric-groups"><!-- sliders injected here --></div>
+      <button id="reset" type="button">Reset all filters</button>
+    </aside>
+
+    <main id="main">
+      <div id="status" class="status">Loading&hellip;</div>
+      <div id="table-wrap">
+        <table id="voice-table">
+          <thead><tr id="head-row"></tr></thead>
+          <tbody id="voice-rows"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="empty" hidden>No voices match the current filters.</div>
+    </main>
+  </div>
+
+  <audio id="player" preload="auto"></audio>
+  <div id="load-error" class="load-error" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
